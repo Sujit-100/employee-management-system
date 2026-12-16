@@ -45,3 +45,6 @@ application-secret.properties
 ### OS files ###
 .DS_Store
 Thumbs.db
+
+# Ignore local database configuration
+src/main/resources/application.properties
