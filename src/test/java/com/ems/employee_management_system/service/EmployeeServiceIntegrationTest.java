@@ -1,6 +1,7 @@
 package com.ems.employee_management_system.service;
 
 import com.ems.employee_management_system.dto.EmployeeRequest;
+import com.ems.employee_management_system.dto.EmployeeResponse;
 import com.ems.employee_management_system.entity.Employee;
 import com.ems.employee_management_system.repository.EmployeeRepository;
 
@@ -60,4 +61,31 @@ class EmployeeServiceIntegrationTest {
         // Verify that only one employee exists
         assertEquals(1, employeeRepository.count());
     }
+
+
+    @Test
+    void shouldCreateEmployeeAndSaveToDatabase() {
+
+        // Arrange: Prepare a new employee
+        EmployeeRequest request = new EmployeeRequest();
+
+        request.setName("Amit Patil");
+        request.setEmail("amit.integration@gmail.com");
+        request.setSalary(50000.0);
+        request.setDepartment("IT");
+
+        // Act: Call actual service
+        EmployeeResponse response = employeeService.addEmployee(request);
+
+        // Assert: Verify returned response
+        assertNotNull(response);
+        assertEquals("Amit Patil", response.getName());
+        assertEquals("amit.integration@gmail.com", response.getEmail());
+
+        // Assert: Verify employee actually exists in database
+        assertTrue(
+                employeeRepository.existsByEmail("amit.integration@gmail.com")
+        );
+    }
+
 }
