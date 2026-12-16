@@ -1,0 +1,123 @@
+
+package com.ems.employee_management_system.service;
+
+import com.ems.employee_management_system.dto.EmployeeRequest;
+import com.ems.employee_management_system.dto.EmployeeResponse;
+import com.ems.employee_management_system.entity.Employee;
+import com.ems.employee_management_system.repository.EmployeeRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+
+@Service
+public class EmployeeService {
+
+    private final EmployeeRepository employeeRepository;
+
+    public EmployeeService(EmployeeRepository employeeRepository) {
+        this.employeeRepository = employeeRepository;
+    }
+
+    // Convert Employee Entity into EmployeeResponse DTO
+    private EmployeeResponse mapToResponse(Employee employee) {
+
+        return new EmployeeResponse(
+                employee.getId(),
+                employee.getName(),
+                employee.getEmail(),
+                employee.getSalary(),
+                employee.getDepartment()
+        );
+    }
+
+    // CREATE
+
+    public EmployeeResponse addEmployee(EmployeeRequest request) {
+
+        // Step 1: Check whether email already exists
+        if (employeeRepository.existsByEmail(request.getEmail())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Employee email already exists"
+            );
+        }
+
+        // Step 2: Convert DTO into Entity
+        Employee employee = new Employee();
+
+        employee.setName(request.getName());
+        employee.setEmail(request.getEmail());
+        employee.setSalary(request.getSalary());
+        employee.setDepartment(request.getDepartment());
+
+        // Step 3: Save employee
+        Employee savedEmployee = employeeRepository.save(employee);
+
+        // Step 4: Convert Entity into Response DTO
+        return mapToResponse(savedEmployee);
+    }
+
+
+    // READ ALL
+    public List<EmployeeResponse> getAllEmployees() {
+
+        return employeeRepository.findAll()
+                .stream()
+                .map(this::mapToResponse)
+                .toList();
+    }
+
+    // READ BY ID
+    public EmployeeResponse getEmployeeById(Long id) {
+
+        Employee employee = employeeRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Employee not found with id: " + id
+                        )
+                );
+
+        return mapToResponse(employee);
+    }
+
+    // UPDATE
+    public EmployeeResponse updateEmployee(
+            Long id, EmployeeRequest request) {
+
+        Employee employee = employeeRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Employee not found with id: " + id
+                        )
+                );
+
+        employee.setName(request.getName());
+        employee.setEmail(request.getEmail());
+        employee.setSalary(request.getSalary());
+        employee.setDepartment(request.getDepartment());
+
+        Employee updatedEmployee = employeeRepository.save(employee);
+
+        return mapToResponse(updatedEmployee);
+    }
+
+    // DELETE
+    public void deleteEmployee(Long id) {
+
+        Employee employee = employeeRepository.findById(id)
+                .orElseThrow(() ->
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Employee not found with id: " + id
+                        )
+                );
+
+        employeeRepository.delete(employee);
+    }
+}

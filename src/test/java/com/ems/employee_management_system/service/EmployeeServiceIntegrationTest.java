@@ -1,0 +1,63 @@
+package com.ems.employee_management_system.service;
+
+import com.ems.employee_management_system.dto.EmployeeRequest;
+import com.ems.employee_management_system.entity.Employee;
+import com.ems.employee_management_system.repository.EmployeeRepository;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.transaction.annotation.Transactional;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import static org.junit.jupiter.api.Assertions.*;
+
+@SpringBootTest(properties = {
+        "spring.datasource.url=jdbc:h2:mem:ems_test",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop"
+})
+@Transactional
+class EmployeeServiceIntegrationTest {
+
+    @Autowired
+    private EmployeeService employeeService;
+
+    @Autowired
+    private EmployeeRepository employeeRepository;
+
+    @Test
+    void shouldRejectDuplicateEmailFromDatabase() {
+
+        // Arrange: Insert an employee into the actual test database
+        Employee existingEmployee = new Employee();
+        existingEmployee.setName("Rahul Sharma");
+        existingEmployee.setEmail("rahul@gmail.com");
+        existingEmployee.setSalary(45000.0);
+        existingEmployee.setDepartment("IT");
+
+        employeeRepository.saveAndFlush(existingEmployee);
+
+        // Prepare another registration request with the same email
+        EmployeeRequest request = new EmployeeRequest();
+        request.setName("Amit Patil");
+        request.setEmail("rahul@gmail.com");
+        request.setSalary(50000.0);
+        request.setDepartment("HR");
+
+        // Act + Assert: Service should reject duplicate email
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> employeeService.addEmployee(request)
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+
+        // Verify that only one employee exists
+        assertEquals(1, employeeRepository.count());
+    }
+}
