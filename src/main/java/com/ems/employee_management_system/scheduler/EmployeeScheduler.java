@@ -35,7 +35,7 @@ public class EmployeeScheduler {
         for (EmployeeResponse employee : employees) {
             System.out.println(
                     "ID: " + employee.getId()
-                            + " | Name: " + employee.getName()
+                            + " | Name:" + employee.getName()
                             + " | Email: " + employee.getEmail()
                             + " | Salary: " + employee.getSalary()
             );
