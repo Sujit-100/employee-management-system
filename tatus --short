@@ -1,0 +1,10 @@
+ .../java/com/ems/gateway/config/GatewayConfig.java | 34 [32m++++++++++++++++++++++[m
+ services/attendance-service/pom.xml                | 19 [32m+++++++++++[m[31m-[m
+ .../src/main/resources/application.properties      |  8 [32m++++[m[31m-[m
+ services/employee-service/pom.xml                  | 17 [32m++++++++++[m[31m-[m
+ .../src/main/resources/application.properties      |  8 [32m++++[m[31m-[m
+ services/notification-service/pom.xml              | 17 [32m++++++++++[m[31m-[m
+ .../src/main/resources/application.properties      |  8 [32m++++[m[31m-[m
+ services/payroll-service/pom.xml                   | 17 [32m+++++++++++[m
+ .../src/main/resources/application.properties      |  8 [32m++++[m[31m-[m
+ 9 files changed, 129 insertions(+), 7 deletions(-)
