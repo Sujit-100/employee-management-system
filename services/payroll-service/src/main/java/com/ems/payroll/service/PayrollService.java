@@ -6,6 +6,11 @@ import com.ems.payroll.dto.PayrollResponse;
 import com.ems.payroll.entity.Payroll;
 import com.ems.payroll.repository.PayrollRepository;
 
+import com.ems.payroll.client.EmployeeClient;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.client.RestClientException;
+
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -14,13 +19,39 @@ import java.util.List;
 public class PayrollService {
 
     private final PayrollRepository payrollRepository;
+    private final EmployeeClient employeeClient;
 
-    public PayrollService(PayrollRepository payrollRepository) {
+    public PayrollService(
+            PayrollRepository payrollRepository,
+            EmployeeClient employeeClient) {
+
         this.payrollRepository = payrollRepository;
+        this.employeeClient = employeeClient;
     }
-
     // CREATE
     public PayrollResponse createPayroll(PayrollRequest request) {
+
+        boolean exists;
+
+        try {
+            exists = employeeClient.employeeExists(
+                    request.employeeId()
+            );
+        } catch (RestClientException | IllegalStateException ex) {
+            throw new ResponseStatusException(
+                    HttpStatus.SERVICE_UNAVAILABLE,
+                    "Employee Service is unavailable",
+                    ex
+            );
+        }
+
+        if (!exists) {
+            throw new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Employee not found with ID: "
+                            + request.employeeId()
+            );
+        }
 
         Payroll payroll = new Payroll();
 
@@ -30,9 +61,7 @@ public class PayrollService {
         payroll.setDeductions(request.deductions());
         payroll.setPayPeriod(request.payPeriod());
 
-        Payroll savedPayroll = payrollRepository.save(payroll);
-
-        return toResponse(savedPayroll);
+        return toResponse(payrollRepository.save(payroll));
     }
 
     // GET ALL
