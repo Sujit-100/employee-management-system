@@ -1,6 +1,5 @@
 package com.ems.employee_management_system.publisher;
 
-import com.ems.employee_management_system.config.KafkaConfig;
 import com.ems.employee_management_system.exception.EventPublishException;
 import org.springframework.kafka.KafkaException;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -24,13 +23,13 @@ public class EmployeeStreamPublisher {
     }
 
     // Returns only when Kafka has stored the event
-    public void publish(Long employeeId, String message) {
+    public void publish(String topic, Long employeeId, String message) {
 
         // Same key = same partition, so one employee's events stay in order
         String key = String.valueOf(employeeId);
 
         try {
-            kafkaTemplate.send(KafkaConfig.EMPLOYEE_EVENTS_TOPIC, key, message)
+            kafkaTemplate.send(topic, key, message)
                     .get(CONFIRM_TIMEOUT_SECONDS, TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();

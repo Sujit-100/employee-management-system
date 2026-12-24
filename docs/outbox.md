@@ -15,6 +15,9 @@ API request --> one transaction: employees + outbox_events
              (processed_events)                (employee_snapshot)
 ```
 
+The outbox also sends the commands of the onboarding Saga, see
+[saga.md](saga.md). The column `topic` holds the Kafka topic of each event.
+
 ## How it works
 
 1. `EmployeeService` saves the employee and calls `OutboxService`. If either

@@ -10,4 +10,6 @@ import java.util.List;
 public interface PayrollRepository extends JpaRepository<Payroll, Long> {
 
     List<Payroll> findByEmployeeId(Long employeeId);
+
+    void deleteByOnboardingId(String onboardingId);
 }

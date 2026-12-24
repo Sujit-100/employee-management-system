@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "eureka.client.enabled=false",
         "spring.kafka.admin.auto-create=false",
+        "spring.kafka.listener.auto-startup=false",
         "outbox.publisher.enabled=false"
 })
 @Transactional

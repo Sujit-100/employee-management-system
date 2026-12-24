@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 		"spring.jpa.hibernate.ddl-auto=create-drop",
 		"eureka.client.enabled=false",
 		"spring.kafka.admin.auto-create=false",
+		"spring.kafka.listener.auto-startup=false",
 		"outbox.publisher.enabled=false"
 })
 class EmployeeManagementSystemApplicationTests {

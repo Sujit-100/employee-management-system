@@ -36,6 +36,7 @@ import static org.mockito.Mockito.*;
         "spring.jpa.hibernate.ddl-auto=create-drop",
         "eureka.client.enabled=false",
         "spring.kafka.admin.auto-create=false",
+        "spring.kafka.listener.auto-startup=false",
         "outbox.publisher.interval-ms=100"
 })
 class OutboxIntegrationTest {
@@ -93,7 +94,7 @@ class OutboxIntegrationTest {
 
         doThrow(new EventPublishException("Kafka is down"))
                 .doNothing()
-                .when(employeeStreamPublisher).publish(anyLong(), anyString());
+                .when(employeeStreamPublisher).publish(anyString(), anyLong(), anyString());
 
         Long id = employeeService.addEmployee(request()).getId();
 
@@ -104,7 +105,7 @@ class OutboxIntegrationTest {
         verify(employeeEventPublisher, times(1))
                 .publish(anyString(), contains("asha@example.com"));
         verify(employeeStreamPublisher, times(2))
-                .publish(eq(id), contains("CREATED"));
+                .publish(eq("employee.events"), eq(id), contains("CREATED"));
     }
 
     @Test

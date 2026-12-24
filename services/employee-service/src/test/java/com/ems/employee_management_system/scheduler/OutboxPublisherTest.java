@@ -41,13 +41,14 @@ class OutboxPublisherTest {
 
         OutboxEvent first = event(1L);
         OutboxEvent second = event(2L);
+        second.setTopic("onboarding.replies");
         pending(first, second);
 
         outboxPublisher.publishKafkaEvents();
 
         InOrder order = inOrder(employeeStreamPublisher);
-        order.verify(employeeStreamPublisher).publish(1L, "payload-1");
-        order.verify(employeeStreamPublisher).publish(2L, "payload-2");
+        order.verify(employeeStreamPublisher).publish("employee.events", 1L, "payload-1");
+        order.verify(employeeStreamPublisher).publish("onboarding.replies", 2L, "payload-2");
         assertNotNull(first.getPublishedAt());
         assertNotNull(second.getPublishedAt());
         verifyNoInteractions(employeeEventPublisher);
@@ -57,9 +58,11 @@ class OutboxPublisherTest {
     void shouldKeepFailedEventAndStopToPreserveOrder() {
 
         OutboxEvent first = event(1L);
-        pending(first, event(2L));
+        OutboxEvent second = event(2L);
+        second.setTopic("onboarding.replies");
+        pending(first, second);
         doThrow(new EventPublishException("down"))
-                .when(employeeStreamPublisher).publish(1L, "payload-1");
+                .when(employeeStreamPublisher).publish("employee.events", 1L, "payload-1");
 
         outboxPublisher.publishKafkaEvents();
 
@@ -68,7 +71,7 @@ class OutboxPublisherTest {
         assertEquals("down", first.getLastError());
         assertTrue(first.getNextAttemptAt().isAfter(Instant.now()));
         verify(outboxEventRepository).save(first);
-        verify(employeeStreamPublisher, never()).publish(2L, "payload-2");
+        verify(employeeStreamPublisher, never()).publish("onboarding.replies", 2L, "payload-2");
     }
 
     @Test
@@ -90,7 +93,7 @@ class OutboxPublisherTest {
         first.setAttempts(5000);
         pending(first);
         doThrow(new EventPublishException("down"))
-                .when(employeeStreamPublisher).publish(1L, "payload-1");
+                .when(employeeStreamPublisher).publish("employee.events", 1L, "payload-1");
 
         outboxPublisher.publishKafkaEvents();
 
@@ -106,6 +109,7 @@ class OutboxPublisherTest {
                 .thenReturn(List.of(events));
     }
 
+    // Without a topic, like events saved before onboarding was added
     private OutboxEvent event(Long id) {
 
         OutboxEvent event = new OutboxEvent();

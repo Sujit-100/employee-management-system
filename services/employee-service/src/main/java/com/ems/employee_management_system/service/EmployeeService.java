@@ -3,6 +3,7 @@ package com.ems.employee_management_system.service;
 import com.ems.employee_management_system.dto.EmployeeRequest;
 import com.ems.employee_management_system.dto.EmployeeResponse;
 import com.ems.employee_management_system.entity.Employee;
+import com.ems.employee_management_system.entity.EmployeeStatus;
 import com.ems.employee_management_system.repository.EmployeeRepository;
 
 import com.ems.employee_management_system.event.EmployeeChangedEvent;
@@ -58,8 +59,25 @@ public class EmployeeService {
                 employee.getName(),
                 employee.getEmail(),
                 employee.getSalary(),
-                employee.getDepartment()
+                employee.getDepartment(),
+                employee.getStatus()
         );
+    }
+
+    // Used for a new employee and for a completed onboarding
+    @Transactional
+    public void saveCreatedEvents(Employee employee) {
+
+        // Welcome notification through RabbitMQ
+        outboxService.saveEmployeeCreatedEvent(new EmployeeCreatedEvent(
+                UUID.randomUUID().toString(),
+                employee.getId(),
+                employee.getName(),
+                employee.getEmail()
+        ));
+
+        // Employee stream through Kafka
+        saveChangedEvent(EmployeeEventType.CREATED, employee);
     }
 
     // CREATE: the employee and its events are saved together or not at all
@@ -82,25 +100,15 @@ public class EmployeeService {
         employee.setEmail(request.getEmail());
         employee.setSalary(request.getSalary());
         employee.setDepartment(request.getDepartment());
+        employee.setStatus(EmployeeStatus.ACTIVE);
 
         // Step 3: Save employee
         Employee savedEmployee = employeeRepository.save(employee);
 
-        // Step 4: Create EmployeeCreatedEvent
-        EmployeeCreatedEvent event = new EmployeeCreatedEvent(
-                UUID.randomUUID().toString(),
-                savedEmployee.getId(),
-                savedEmployee.getName(),
-                savedEmployee.getEmail()
-        );
+        // Step 4: Save events for RabbitMQ and Kafka
+        saveCreatedEvents(savedEmployee);
 
-        // Step 5: Save event for RabbitMQ
-        outboxService.saveEmployeeCreatedEvent(event);
-
-        // Step 6: Save event for the Kafka stream
-        saveChangedEvent(EmployeeEventType.CREATED, savedEmployee);
-
-        // Step 7: Convert Entity into Response DTO
+        // Step 5: Convert Entity into Response DTO
         return mapToResponse(savedEmployee);
     }
 
@@ -140,6 +148,13 @@ public class EmployeeService {
                         )
                 );
 
+        if (employee.getStatus() != EmployeeStatus.ACTIVE) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Employee is not active"
+            );
+        }
+
         // Reject an email that belongs to a different employee
         if (employeeRepository.existsByEmailAndIdNot(
                 request.getEmail(), id)) {
@@ -176,6 +191,13 @@ public class EmployeeService {
                                 "Employee not found with id: " + id
                         )
                 );
+
+        if (employee.getStatus() == EmployeeStatus.PENDING) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Employee onboarding is still running"
+            );
+        }
 
         employeeRepository.delete(employee);
         employeeRepository.flush();

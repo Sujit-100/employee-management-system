@@ -23,6 +23,9 @@ public class OutboxEvent {
     @Column(nullable = false)
     private OutboxDestination destination;
 
+    // Kafka only. Empty for events saved before onboarding was added.
+    private String topic;
+
     @Column(nullable = false)
     private Long employeeId;
 
@@ -68,6 +71,14 @@ public class OutboxEvent {
 
     public void setDestination(OutboxDestination destination) {
         this.destination = destination;
+    }
+
+    public String getTopic() {
+        return topic;
+    }
+
+    public void setTopic(String topic) {
+        this.topic = topic;
     }
 
     public Long getEmployeeId() {

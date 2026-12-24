@@ -1,6 +1,8 @@
 
 package com.ems.employee_management_system.dto;
 
+import com.ems.employee_management_system.entity.EmployeeStatus;
+
 public class EmployeeResponse {
 
     private Long id;
@@ -8,17 +10,20 @@ public class EmployeeResponse {
     private String email;
     private Double salary;
     private String department;
+    private EmployeeStatus status;
 
     public EmployeeResponse() {
     }
 
     public EmployeeResponse(Long id, String name, String email,
-                            Double salary, String department) {
+                            Double salary, String department,
+                            EmployeeStatus status) {
         this.id = id;
         this.name = name;
         this.email = email;
         this.salary = salary;
         this.department = department;
+        this.status = status;
     }
 
     public Long getId() {
@@ -59,5 +64,13 @@ public class EmployeeResponse {
 
     public void setDepartment(String department) {
         this.department = department;
+    }
+
+    public EmployeeStatus getStatus() {
+        return status;
+    }
+
+    public void setStatus(EmployeeStatus status) {
+        this.status = status;
     }
 }

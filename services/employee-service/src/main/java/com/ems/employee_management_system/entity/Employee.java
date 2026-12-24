@@ -19,6 +19,9 @@ public class Employee {
 
     private String department;
 
+    @Enumerated(EnumType.STRING)
+    private EmployeeStatus status;
+
     // Default constructor
     public Employee() {
     }
@@ -63,5 +66,14 @@ public class Employee {
 
     public void setDepartment(String department) {
         this.department = department;
+    }
+
+    // Employees saved before onboarding was added have no status
+    public EmployeeStatus getStatus() {
+        return status == null ? EmployeeStatus.ACTIVE : status;
+    }
+
+    public void setStatus(EmployeeStatus status) {
+        this.status = status;
     }
 }

@@ -4,6 +4,7 @@ package com.ems.employee_management_system.service;
 import com.ems.employee_management_system.dto.EmployeeRequest;
 import com.ems.employee_management_system.dto.EmployeeResponse;
 import com.ems.employee_management_system.entity.Employee;
+import com.ems.employee_management_system.entity.EmployeeStatus;
 import com.ems.employee_management_system.event.EmployeeEventType;
 import com.ems.employee_management_system.repository.EmployeeRepository;
 
@@ -181,6 +182,29 @@ class EmployeeServiceTest {
 
         verify(employeeRepository).delete(employee);
         verifyStreamEvent(EmployeeEventType.DELETED, "Rahul Sharma");
+    }
+
+
+    // TEST 6: The onboarding must finish before anything else changes
+    @Test
+    void shouldNotChangePendingEmployee() {
+
+        Employee employee = new Employee();
+        employee.setStatus(EmployeeStatus.PENDING);
+
+        when(employeeRepository.findById(1L))
+                .thenReturn(Optional.of(employee));
+
+        assertEquals(HttpStatus.CONFLICT, assertThrows(
+                ResponseStatusException.class,
+                () -> employeeService.updateEmployee(1L, new EmployeeRequest())
+        ).getStatusCode());
+        assertEquals(HttpStatus.CONFLICT, assertThrows(
+                ResponseStatusException.class,
+                () -> employeeService.deleteEmployee(1L)
+        ).getStatusCode());
+
+        verifyNoInteractions(outboxService);
     }
 
     private void verifyStreamEvent(EmployeeEventType type, String name) {

@@ -22,6 +22,10 @@ public class Payroll {
 
     private LocalDate payPeriod;
 
+    // Only set when the payroll was created by an onboarding
+    @Column(length = 36)
+    private String onboardingId;
+
     public Payroll() {
     }
 
@@ -73,6 +77,14 @@ public class Payroll {
 
     public void setPayPeriod(LocalDate payPeriod) {
         this.payPeriod = payPeriod;
+    }
+
+    public String getOnboardingId() {
+        return onboardingId;
+    }
+
+    public void setOnboardingId(String onboardingId) {
+        this.onboardingId = onboardingId;
     }
 
     public BigDecimal getNetSalary() {

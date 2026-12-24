@@ -13,6 +13,9 @@ employee-service --> employee.events --> attendance-service --> employee_snapsho
                                               +--> employee.events.dlt (bad events)
 ```
 
+Kafka also carries the commands and replies of the onboarding Saga, see
+[saga.md](saga.md).
+
 ## Running locally
 
 ```
