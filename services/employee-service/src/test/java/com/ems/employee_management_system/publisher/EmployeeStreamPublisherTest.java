@@ -26,7 +26,7 @@ class EmployeeStreamPublisherTest {
         when(kafkaTemplate.send("employee.events", "7", "{}"))
                 .thenReturn(CompletableFuture.completedFuture(null));
 
-        assertDoesNotThrow(() -> publisher.publish(7L, "{}"));
+        assertDoesNotThrow(() -> publisher.publish("employee.events", 7L, "{}"));
     }
 
     @Test
@@ -36,7 +36,7 @@ class EmployeeStreamPublisherTest {
                 .thenThrow(new KafkaException("unreachable"));
 
         assertThrows(EventPublishException.class,
-                () -> publisher.publish(7L, "{}"));
+                () -> publisher.publish("employee.events", 7L, "{}"));
     }
 
     @Test
@@ -47,6 +47,6 @@ class EmployeeStreamPublisherTest {
                         new KafkaException("timed out")));
 
         assertThrows(EventPublishException.class,
-                () -> publisher.publish(7L, "{}"));
+                () -> publisher.publish("employee.events", 7L, "{}"));
     }
 }

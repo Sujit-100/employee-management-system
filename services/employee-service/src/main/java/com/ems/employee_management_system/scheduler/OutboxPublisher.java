@@ -1,5 +1,6 @@
 package com.ems.employee_management_system.scheduler;
 
+import com.ems.employee_management_system.config.KafkaConfig;
 import com.ems.employee_management_system.entity.OutboxDestination;
 import com.ems.employee_management_system.entity.OutboxEvent;
 import com.ems.employee_management_system.publisher.EmployeeEventPublisher;
@@ -91,6 +92,9 @@ public class OutboxPublisher {
                 case RABBITMQ -> employeeEventPublisher.publish(
                         event.getEventId(), event.getPayload());
                 case KAFKA -> employeeStreamPublisher.publish(
+                        event.getTopic() != null
+                                ? event.getTopic()
+                                : KafkaConfig.EMPLOYEE_EVENTS_TOPIC,
                         event.getEmployeeId(), event.getPayload());
             }
         } catch (RuntimeException ex) {
