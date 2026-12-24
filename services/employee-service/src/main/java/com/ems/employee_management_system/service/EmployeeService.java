@@ -5,17 +5,13 @@ import com.ems.employee_management_system.dto.EmployeeResponse;
 import com.ems.employee_management_system.entity.Employee;
 import com.ems.employee_management_system.repository.EmployeeRepository;
 
-// NEW: RabbitMQ imports
-import com.ems.employee_management_system.event.EmployeeCreatedEvent;
-import com.ems.employee_management_system.publisher.EmployeeEventPublisher;
-
-// Kafka imports
 import com.ems.employee_management_system.event.EmployeeChangedEvent;
+import com.ems.employee_management_system.event.EmployeeCreatedEvent;
 import com.ems.employee_management_system.event.EmployeeEventType;
-import com.ems.employee_management_system.publisher.EmployeeStreamPublisher;
 
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
@@ -28,27 +24,21 @@ public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
 
-    // NEW: Event Publisher
-    private final EmployeeEventPublisher employeeEventPublisher;
+    // Saves events, which OutboxPublisher sends in the background
+    private final OutboxService outboxService;
 
-    // Kafka event stream
-    private final EmployeeStreamPublisher employeeStreamPublisher;
-
-    // UPDATED: Constructor Injection
     public EmployeeService(
             EmployeeRepository employeeRepository,
-            EmployeeEventPublisher employeeEventPublisher,
-            EmployeeStreamPublisher employeeStreamPublisher) {
+            OutboxService outboxService) {
 
         this.employeeRepository = employeeRepository;
-        this.employeeEventPublisher = employeeEventPublisher;
-        this.employeeStreamPublisher = employeeStreamPublisher;
+        this.outboxService = outboxService;
     }
 
     // Tell other services about an employee change through Kafka
-    private void publishChange(EmployeeEventType type, Employee employee) {
+    private void saveChangedEvent(EmployeeEventType type, Employee employee) {
 
-        employeeStreamPublisher.publishEmployeeChangedEvent(
+        outboxService.saveEmployeeChangedEvent(
                 new EmployeeChangedEvent(
                         UUID.randomUUID().toString(),
                         type,
@@ -72,7 +62,8 @@ public class EmployeeService {
         );
     }
 
-    // CREATE
+    // CREATE: the employee and its events are saved together or not at all
+    @Transactional
     public EmployeeResponse addEmployee(EmployeeRequest request) {
 
         // Step 1: Check whether email already exists
@@ -95,18 +86,19 @@ public class EmployeeService {
         // Step 3: Save employee
         Employee savedEmployee = employeeRepository.save(employee);
 
-        // NEW: Step 4: Create EmployeeCreatedEvent
+        // Step 4: Create EmployeeCreatedEvent
         EmployeeCreatedEvent event = new EmployeeCreatedEvent(
+                UUID.randomUUID().toString(),
                 savedEmployee.getId(),
                 savedEmployee.getName(),
                 savedEmployee.getEmail()
         );
 
-        // NEW: Step 5: Publish event to RabbitMQ
-        employeeEventPublisher.publishEmployeeCreatedEvent(event);
+        // Step 5: Save event for RabbitMQ
+        outboxService.saveEmployeeCreatedEvent(event);
 
-        // Step 6: Publish change to the Kafka stream
-        publishChange(EmployeeEventType.CREATED, savedEmployee);
+        // Step 6: Save event for the Kafka stream
+        saveChangedEvent(EmployeeEventType.CREATED, savedEmployee);
 
         // Step 7: Convert Entity into Response DTO
         return mapToResponse(savedEmployee);
@@ -136,6 +128,7 @@ public class EmployeeService {
     }
 
     // UPDATE
+    @Transactional
     public EmployeeResponse updateEmployee(
             Long id, EmployeeRequest request) {
 
@@ -162,14 +155,18 @@ public class EmployeeService {
         employee.setSalary(request.getSalary());
         employee.setDepartment(request.getDepartment());
 
-        Employee updatedEmployee = employeeRepository.save(employee);
+        // Flush locks the row first, so simultaneous updates of one
+        // employee save their events in the same order
+        Employee updatedEmployee =
+                employeeRepository.saveAndFlush(employee);
 
-        publishChange(EmployeeEventType.UPDATED, updatedEmployee);
+        saveChangedEvent(EmployeeEventType.UPDATED, updatedEmployee);
 
         return mapToResponse(updatedEmployee);
     }
 
     // DELETE
+    @Transactional
     public void deleteEmployee(Long id) {
 
         Employee employee = employeeRepository.findById(id)
@@ -181,7 +178,8 @@ public class EmployeeService {
                 );
 
         employeeRepository.delete(employee);
+        employeeRepository.flush();
 
-        publishChange(EmployeeEventType.DELETED, employee);
+        saveChangedEvent(EmployeeEventType.DELETED, employee);
     }
 }

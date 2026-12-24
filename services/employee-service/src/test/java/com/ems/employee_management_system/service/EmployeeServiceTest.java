@@ -4,10 +4,7 @@ package com.ems.employee_management_system.service;
 import com.ems.employee_management_system.dto.EmployeeRequest;
 import com.ems.employee_management_system.dto.EmployeeResponse;
 import com.ems.employee_management_system.entity.Employee;
-import com.ems.employee_management_system.event.EmployeeCreatedEvent;
 import com.ems.employee_management_system.event.EmployeeEventType;
-import com.ems.employee_management_system.publisher.EmployeeEventPublisher;
-import com.ems.employee_management_system.publisher.EmployeeStreamPublisher;
 import com.ems.employee_management_system.repository.EmployeeRepository;
 
 import org.junit.jupiter.api.Test;
@@ -33,10 +30,7 @@ class EmployeeServiceTest {
     private EmployeeRepository employeeRepository;
 
     @Mock
-    private EmployeeEventPublisher employeeEventPublisher;
-
-    @Mock
-    private EmployeeStreamPublisher employeeStreamPublisher;
+    private OutboxService outboxService;
 
     @InjectMocks
     private EmployeeService employeeService;
@@ -83,9 +77,10 @@ class EmployeeServiceTest {
 
         verify(employeeRepository).save(any(Employee.class));
 
-        verify(employeeEventPublisher).publishEmployeeCreatedEvent(
-                new EmployeeCreatedEvent(
-                        null, "Rahul Sharma", "rahul@gmail.com"));
+        verify(outboxService).saveEmployeeCreatedEvent(
+                argThat(event -> event.eventId() != null
+                        && event.name().equals("Rahul Sharma")
+                        && event.email().equals("rahul@gmail.com")));
 
         verifyStreamEvent(EmployeeEventType.CREATED, "Rahul Sharma");
     }
@@ -145,7 +140,8 @@ class EmployeeServiceTest {
         );
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
-        verify(employeeRepository, never()).save(any(Employee.class));
+        verify(employeeRepository, never()).saveAndFlush(any(Employee.class));
+        verifyNoInteractions(outboxService);
     }
 
 
@@ -161,13 +157,13 @@ class EmployeeServiceTest {
 
         when(employeeRepository.findById(1L))
                 .thenReturn(Optional.of(new Employee()));
-        when(employeeRepository.save(any(Employee.class)))
+        when(employeeRepository.saveAndFlush(any(Employee.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
 
         employeeService.updateEmployee(1L, request);
 
         verifyStreamEvent(EmployeeEventType.UPDATED, "Rahul S");
-        verifyNoInteractions(employeeEventPublisher);
+        verify(outboxService, never()).saveEmployeeCreatedEvent(any());
     }
 
 
@@ -189,7 +185,7 @@ class EmployeeServiceTest {
 
     private void verifyStreamEvent(EmployeeEventType type, String name) {
 
-        verify(employeeStreamPublisher).publishEmployeeChangedEvent(
+        verify(outboxService).saveEmployeeChangedEvent(
                 argThat(event -> event.eventType() == type
                         && name.equals(event.name())
                         && event.eventId() != null

@@ -1,6 +1,7 @@
 package com.ems.notification.consumer;
 
 import com.ems.notification.dto.NotificationRequest;
+import com.ems.notification.repository.ProcessedEventRepository;
 import com.ems.notification.service.NotificationService;
 
 import jakarta.validation.ConstraintViolationException;
@@ -21,10 +22,14 @@ class EmployeeEventConsumerTest {
     private final NotificationService notificationService =
             mock(NotificationService.class);
 
+    private final ProcessedEventRepository processedEventRepository =
+            mock(ProcessedEventRepository.class);
+
     private final EmployeeEventConsumer consumer = new EmployeeEventConsumer(
             JsonMapper.builder().build(),
             notificationService,
-            Validation.buildDefaultValidatorFactory().getValidator());
+            Validation.buildDefaultValidatorFactory().getValidator(),
+            processedEventRepository);
 
     @Test
     void shouldSendWelcomeNotification() {
