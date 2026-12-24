@@ -7,10 +7,12 @@ import com.ems.employee_management_system.service.OnboardingService;
 import jakarta.validation.Valid;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/employees/onboarding")
+@PreAuthorize("hasAnyRole('ADMIN', 'HR')")
 public class OnboardingController {
 
     private final OnboardingService onboardingService;

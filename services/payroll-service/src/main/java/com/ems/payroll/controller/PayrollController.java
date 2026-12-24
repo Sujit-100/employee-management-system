@@ -7,12 +7,15 @@ import com.ems.payroll.service.PayrollService;
 
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PostAuthorize;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/payroll")
+@PreAuthorize("hasAnyRole('ADMIN', 'FINANCE')")
 public class PayrollController {
 
     private final PayrollService payrollService;
@@ -37,12 +40,17 @@ public class PayrollController {
 
     // Get Payroll By ID
     @GetMapping("/{id}")
+    @PreAuthorize("isAuthenticated()")
+    @PostAuthorize("hasAnyRole('ADMIN', 'FINANCE') "
+            + "or @currentUser.isEmployee(returnObject.employeeId())")
     public PayrollResponse getPayrollById(@PathVariable Long id) {
         return payrollService.getPayrollById(id);
     }
 
     // Get Payrolls By Employee ID
     @GetMapping("/employee/{employeeId}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'FINANCE') "
+            + "or @currentUser.isEmployee(#employeeId)")
     public List<PayrollResponse> getPayrollsByEmployeeId(
             @PathVariable Long employeeId) {
         return payrollService.getPayrollsByEmployeeId(employeeId);

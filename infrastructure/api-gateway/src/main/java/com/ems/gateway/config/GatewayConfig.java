@@ -13,6 +13,10 @@ public class GatewayConfig {
 
         return builder.routes()
 
+                .route("auth-service", r -> r
+                        .path("/api/auth/**")
+                        .uri("lb://auth-service"))
+
                 .route("employee-service", r -> r
                         .path("/api/employees", "/api/employees/**")
                         .uri("lb://employee-service"))
