@@ -30,6 +30,7 @@ public class UserService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
+    private final LoginAttempts loginAttempts;
 
     // Compared with when the email is unknown, see login
     private final String unusedHash;
@@ -37,10 +38,12 @@ public class UserService {
     public UserService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            TokenService tokenService) {
+            TokenService tokenService,
+            LoginAttempts loginAttempts) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
+        this.loginAttempts = loginAttempts;
         this.unusedHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
 
@@ -70,8 +73,18 @@ public class UserService {
 
     public LoginResponse login(LoginRequest request) {
 
+        String email = normalize(request.email());
+
+        // Also counted for unknown emails, to not reveal which ones exist
+        if (!loginAttempts.tryStart(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Too many failed logins. Please try again later"
+            );
+        }
+
         User user = userRepository
-                .findByEmail(normalize(request.email()))
+                .findByEmail(email)
                 .orElse(null);
 
         // Always check a hash, so the answer takes equally long whether
@@ -87,6 +100,8 @@ public class UserService {
                     "Invalid email or password"
             );
         }
+
+        loginAttempts.succeeded(email);
 
         return tokenService.createToken(user);
     }

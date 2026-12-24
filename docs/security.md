@@ -66,6 +66,10 @@ GET  /api/auth/users              ADMIN
 PUT  /api/auth/users/{id}/access  ADMIN  {"role":"EMPLOYEE","employeeId":7,"enabled":true}
 ```
 
+After 5 failed logins an email is blocked for 15 minutes and gets
+`429 Too Many Requests`, even with the right password. A successful login resets
+the count.
+
 Send the token with every other request:
 
 ```
@@ -123,7 +127,9 @@ request arrives. Later steps, such as the onboarding Saga, run without a user.
    disabled, the old token works until it expires (30 minutes, plus one minute
    that is tolerated for different clocks). There is no logout and no refresh
    token.
-2. **No protection against guessing passwords**, such as a limit on attempts.
+2. **The login limit is simple.** It is kept in memory, so a restart clears it.
+   It counts per email: somebody can block a colleague for 15 minutes on
+   purpose, or try one common password with many emails.
 3. **No email verification, password change or password reset.**
 4. **No HTTPS.** Passwords and tokens are readable on the network. Use it only
    on one computer until HTTPS is added.

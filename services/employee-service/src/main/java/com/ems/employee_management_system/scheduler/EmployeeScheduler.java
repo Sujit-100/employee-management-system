@@ -28,18 +28,9 @@ public class EmployeeScheduler {
         List<EmployeeResponse> employees =
                 employeeService.getAllEmployees();
 
-        // Display total employee count
+        // Display only the count: names, emails and salaries are private
+        // and do not belong in a log
         System.out.println("Total Employees: " + employees.size());
-
-        // Display employee details
-        for (EmployeeResponse employee : employees) {
-            System.out.println(
-                    "ID: " + employee.getId()
-                            + " | Name:" + employee.getName()
-                            + " | Email: " + employee.getEmail()
-                            + " | Salary: " + employee.getSalary()
-            );
-        }
 
         System.out.println("=====================================");
     }

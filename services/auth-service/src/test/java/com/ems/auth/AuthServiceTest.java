@@ -25,7 +25,9 @@ import java.security.KeyPairGenerator;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
+import java.util.Collections;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
@@ -145,6 +147,42 @@ class AuthServiceTest {
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.message")
                             .value("Invalid email or password"));
+        }
+    }
+
+    @Test
+    void shouldBlockGuessingEvenAtTheSameTime() throws Exception {
+
+        register("guess@example.com", PASSWORD)
+                .andExpect(status().isCreated());
+
+        // 20 guesses at once, for a real and for an unknown email
+        for (String email : new String[]{
+                "guess@example.com", "guess-unknown@example.com"}) {
+
+            List<Integer> answers = IntStream.range(0, 20).parallel()
+                    .mapToObj(i -> statusOfWrongLogin(email))
+                    .toList();
+
+            assertEquals(5, Collections.frequency(answers, 401));
+            assertEquals(15, Collections.frequency(answers, 429));
+        }
+
+        // Blocked even with the right password, in any spelling
+        tryLogin("GUESS@example.com", PASSWORD)
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.message").exists());
+
+        // Other users are not affected
+        login(ADMIN);
+    }
+
+    private int statusOfWrongLogin(String email) {
+        try {
+            return tryLogin(email, "wrong-password")
+                    .andReturn().getResponse().getStatus();
+        } catch (Exception ex) {
+            throw new IllegalStateException(ex);
         }
     }
 
