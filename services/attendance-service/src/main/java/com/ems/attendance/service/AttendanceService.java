@@ -5,6 +5,7 @@ import com.ems.attendance.dto.AttendanceRequest;
 import com.ems.attendance.dto.AttendanceResponse;
 import com.ems.attendance.entity.Attendance;
 import com.ems.attendance.repository.AttendanceRepository;
+import com.ems.attendance.repository.EmployeeSnapshotRepository;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -17,12 +18,28 @@ public class AttendanceService {
 
     private final AttendanceRepository attendanceRepository;
 
-    public AttendanceService(AttendanceRepository attendanceRepository) {
+    private final EmployeeSnapshotRepository employeeSnapshotRepository;
+
+    public AttendanceService(
+            AttendanceRepository attendanceRepository,
+            EmployeeSnapshotRepository employeeSnapshotRepository) {
+
         this.attendanceRepository = attendanceRepository;
+        this.employeeSnapshotRepository = employeeSnapshotRepository;
     }
 
     // Create Attendance
     public AttendanceResponse createAttendance(AttendanceRequest request) {
+
+        // Only employees known to be deleted are rejected. Employees created
+        // before Kafka was added have no local copy and are still accepted.
+        if (employeeSnapshotRepository
+                .existsByEmployeeIdAndActiveFalse(request.employeeId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Employee no longer exists: " + request.employeeId()
+            );
+        }
 
         if (attendanceRepository
                 .findByEmployeeIdAndAttendanceDate(
