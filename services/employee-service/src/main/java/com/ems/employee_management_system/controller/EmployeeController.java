@@ -7,12 +7,14 @@ import com.ems.employee_management_system.service.EmployeeService;
 
 import jakarta.validation.Valid;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 
 @RestController
 @RequestMapping("/api/employees")
+@PreAuthorize("hasAnyRole('ADMIN', 'HR')")
 public class EmployeeController {
 
     private final EmployeeService employeeService;
@@ -31,6 +33,7 @@ public class EmployeeController {
 
     // READ ALL
     @GetMapping
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'FINANCE')")
     public List<EmployeeResponse> getAllEmployees() {
 
         return employeeService.getAllEmployees();
@@ -38,6 +41,8 @@ public class EmployeeController {
 
     // READ BY ID
     @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('ADMIN', 'HR', 'FINANCE') "
+            + "or @currentUser.isEmployee(#id)")
     public EmployeeResponse getEmployeeById(@PathVariable Long id) {
 
         return employeeService.getEmployeeById(id);

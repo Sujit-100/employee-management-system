@@ -48,6 +48,8 @@ POST /api/employees/onboarding
 GET /api/employees/onboarding/{onboardingId}
 ```
 
+Both need the token of an ADMIN or HR user, see [security.md](security.md).
+
 `POST /api/employees` still creates an active employee directly, without a Saga.
 
 An employee cannot be changed or deleted while `PENDING`, and cannot be changed
