@@ -1,10 +1,13 @@
-
 package com.ems.employee_management_system.service;
 
 import com.ems.employee_management_system.dto.EmployeeRequest;
 import com.ems.employee_management_system.dto.EmployeeResponse;
 import com.ems.employee_management_system.entity.Employee;
 import com.ems.employee_management_system.repository.EmployeeRepository;
+
+// NEW: RabbitMQ imports
+import com.ems.employee_management_system.event.EmployeeCreatedEvent;
+import com.ems.employee_management_system.publisher.EmployeeEventPublisher;
 
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
@@ -17,8 +20,16 @@ public class EmployeeService {
 
     private final EmployeeRepository employeeRepository;
 
-    public EmployeeService(EmployeeRepository employeeRepository) {
+    // NEW: Event Publisher
+    private final EmployeeEventPublisher employeeEventPublisher;
+
+    // UPDATED: Constructor Injection
+    public EmployeeService(
+            EmployeeRepository employeeRepository,
+            EmployeeEventPublisher employeeEventPublisher) {
+
         this.employeeRepository = employeeRepository;
+        this.employeeEventPublisher = employeeEventPublisher;
     }
 
     // Convert Employee Entity into EmployeeResponse DTO
@@ -34,7 +45,6 @@ public class EmployeeService {
     }
 
     // CREATE
-
     public EmployeeResponse addEmployee(EmployeeRequest request) {
 
         // Step 1: Check whether email already exists
@@ -57,10 +67,19 @@ public class EmployeeService {
         // Step 3: Save employee
         Employee savedEmployee = employeeRepository.save(employee);
 
-        // Step 4: Convert Entity into Response DTO
+        // NEW: Step 4: Create EmployeeCreatedEvent
+        EmployeeCreatedEvent event = new EmployeeCreatedEvent(
+                savedEmployee.getId(),
+                savedEmployee.getName(),
+                savedEmployee.getEmail()
+        );
+
+        // NEW: Step 5: Publish event to RabbitMQ
+        employeeEventPublisher.publishEmployeeCreatedEvent(event);
+
+        // Step 6: Convert Entity into Response DTO
         return mapToResponse(savedEmployee);
     }
-
 
     // READ ALL
     public List<EmployeeResponse> getAllEmployees() {

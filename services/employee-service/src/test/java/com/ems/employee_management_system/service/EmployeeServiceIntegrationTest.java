@@ -3,11 +3,13 @@ package com.ems.employee_management_system.service;
 import com.ems.employee_management_system.dto.EmployeeRequest;
 import com.ems.employee_management_system.dto.EmployeeResponse;
 import com.ems.employee_management_system.entity.Employee;
+import com.ems.employee_management_system.publisher.EmployeeEventPublisher;
 import com.ems.employee_management_system.repository.EmployeeRepository;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
 
 import org.springframework.http.HttpStatus;
@@ -20,7 +22,8 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
         "spring.datasource.password=",
-        "spring.jpa.hibernate.ddl-auto=create-drop"
+        "spring.jpa.hibernate.ddl-auto=create-drop",
+        "eureka.client.enabled=false"
 })
 @Transactional
 class EmployeeServiceIntegrationTest {
@@ -30,6 +33,10 @@ class EmployeeServiceIntegrationTest {
 
     @Autowired
     private EmployeeRepository employeeRepository;
+
+    // No RabbitMQ broker is needed for this test
+    @MockitoBean
+    private EmployeeEventPublisher employeeEventPublisher;
 
     @Test
     void shouldRejectDuplicateEmailFromDatabase() {

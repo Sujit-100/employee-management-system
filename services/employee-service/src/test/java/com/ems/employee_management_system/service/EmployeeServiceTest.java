@@ -4,6 +4,8 @@ package com.ems.employee_management_system.service;
 import com.ems.employee_management_system.dto.EmployeeRequest;
 import com.ems.employee_management_system.dto.EmployeeResponse;
 import com.ems.employee_management_system.entity.Employee;
+import com.ems.employee_management_system.event.EmployeeCreatedEvent;
+import com.ems.employee_management_system.publisher.EmployeeEventPublisher;
 import com.ems.employee_management_system.repository.EmployeeRepository;
 
 import org.junit.jupiter.api.Test;
@@ -25,6 +27,9 @@ class EmployeeServiceTest {
 
     @Mock
     private EmployeeRepository employeeRepository;
+
+    @Mock
+    private EmployeeEventPublisher employeeEventPublisher;
 
     @InjectMocks
     private EmployeeService employeeService;
@@ -70,6 +75,10 @@ class EmployeeServiceTest {
         verify(employeeRepository).existsByEmail("rahul@gmail.com");
 
         verify(employeeRepository).save(any(Employee.class));
+
+        verify(employeeEventPublisher).publishEmployeeCreatedEvent(
+                new EmployeeCreatedEvent(
+                        null, "Rahul Sharma", "rahul@gmail.com"));
     }
 
 
