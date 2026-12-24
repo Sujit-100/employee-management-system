@@ -10,7 +10,8 @@ import org.springframework.boot.test.context.SpringBootTest;
 		"spring.datasource.password=",
 		"spring.jpa.hibernate.ddl-auto=create-drop",
 		"eureka.client.enabled=false",
-		"spring.kafka.admin.auto-create=false"
+		"spring.kafka.admin.auto-create=false",
+		"outbox.publisher.enabled=false"
 })
 class EmployeeManagementSystemApplicationTests {
 

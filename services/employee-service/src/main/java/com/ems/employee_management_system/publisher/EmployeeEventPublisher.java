@@ -1,51 +1,62 @@
 package com.ems.employee_management_system.publisher;
 
 import com.ems.employee_management_system.config.RabbitMQConfig;
-import com.ems.employee_management_system.event.EmployeeCreatedEvent;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.ems.employee_management_system.exception.EventPublishException;
 import org.springframework.amqp.AmqpException;
+import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
-import tools.jackson.databind.ObjectMapper;
+
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 @Component
 public class EmployeeEventPublisher {
 
-    private static final Logger log =
-            LoggerFactory.getLogger(EmployeeEventPublisher.class);
+    private static final long CONFIRM_TIMEOUT_SECONDS = 5;
 
     private final RabbitTemplate rabbitTemplate;
-    private final ObjectMapper objectMapper;
 
-    public EmployeeEventPublisher(
-            RabbitTemplate rabbitTemplate,
-            ObjectMapper objectMapper) {
-
+    public EmployeeEventPublisher(RabbitTemplate rabbitTemplate) {
         this.rabbitTemplate = rabbitTemplate;
-        this.objectMapper = objectMapper;
     }
 
-    public void publishEmployeeCreatedEvent(
-            EmployeeCreatedEvent event) {
+    // Returns only when RabbitMQ has stored the message in a queue
+    public void publish(String eventId, String message) {
 
-        // Convert event into JSON
-        String message = objectMapper.writeValueAsString(event);
+        CorrelationData correlation = new CorrelationData(eventId);
 
-        // The employee is already saved at this point, so a broker outage
-        // must not fail the request. The event itself is lost in that case.
         try {
             rabbitTemplate.convertAndSend(
                     RabbitMQConfig.EXCHANGE,
                     RabbitMQConfig.ROUTING_KEY,
-                    message
+                    message,
+                    correlation
             );
 
-            log.info("Employee created event published for employee {}",
-                    event.employeeId());
-        } catch (AmqpException ex) {
-            log.error("Employee created event NOT published for employee {}",
-                    event.employeeId(), ex);
+            CorrelationData.Confirm confirm = correlation.getFuture()
+                    .get(CONFIRM_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+
+            if (!confirm.ack()) {
+                throw new EventPublishException(
+                        "RabbitMQ rejected the message: " + confirm.reason());
+            }
+
+            // RabbitMQ also confirms messages that no queue received
+            if (correlation.getReturned() != null) {
+                throw new EventPublishException(
+                        "RabbitMQ found no queue for the message");
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+            throw new EventPublishException("Interrupted", ex);
+        } catch (TimeoutException ex) {
+            throw new EventPublishException(
+                    "RabbitMQ did not confirm in time", ex);
+        } catch (AmqpException | ExecutionException ex) {
+            throw new EventPublishException(
+                    "RabbitMQ send failed: " + ex.getMessage(), ex);
         }
     }
 }

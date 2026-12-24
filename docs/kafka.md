@@ -4,7 +4,8 @@ employee-service publishes an event to Kafka whenever an employee is created,
 updated or deleted. attendance-service reads these events, keeps a small local
 copy of each employee, and rejects new attendance for deleted employees (409).
 
-RabbitMQ is separate and only handles the welcome notification.
+RabbitMQ is separate and only handles the welcome notification. Events for both
+are first saved in an outbox table, see [outbox.md](outbox.md).
 
 ```
 employee-service --> employee.events --> attendance-service --> employee_snapshot
@@ -52,11 +53,9 @@ on purpose, because every consumer of the topic can read the event.
 
 ## Known limitations
 
-1. **Events are lost while Kafka is down.** The employee change is saved and the
-   failure is logged, but the event is not sent again. An outbox table would
-   fix this.
-2. **Employee changes are slower while Kafka is down.** Each one waits up to
-   3 seconds (`max.block.ms`). Services also take longer to start.
+1. **Events arrive late after a Kafka outage.** They wait in the outbox and are
+   sent once Kafka is back, see [outbox.md](outbox.md).
+2. **Services take longer to start while Kafka is down.**
 3. **Older employees have no local copy.** Employees created before Kafka was
    added are unknown to attendance-service until they are updated or deleted,
    so their attendance is still accepted.
