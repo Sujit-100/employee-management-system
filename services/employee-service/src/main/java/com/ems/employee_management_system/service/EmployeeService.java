@@ -116,6 +116,16 @@ public class EmployeeService {
                         )
                 );
 
+        // Reject an email that belongs to a different employee
+        if (employeeRepository.existsByEmailAndIdNot(
+                request.getEmail(), id)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Employee email already exists"
+            );
+        }
+
         employee.setName(request.getName());
         employee.setEmail(request.getEmail());
         employee.setSalary(request.getSalary());

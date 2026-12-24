@@ -6,7 +6,9 @@ import com.ems.attendance.dto.AttendanceResponse;
 import com.ems.attendance.entity.Attendance;
 import com.ems.attendance.repository.AttendanceRepository;
 
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -27,7 +29,8 @@ public class AttendanceService {
                         request.employeeId(),
                         request.attendanceDate()
                 ).isPresent()) {
-            throw new RuntimeException(
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
                     "Attendance already exists for this employee on this date"
             );
         }
@@ -55,7 +58,9 @@ public class AttendanceService {
     public AttendanceResponse getAttendanceById(Long id) {
         Attendance attendance = attendanceRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Attendance not found: " + id));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Attendance not found: " + id));
 
         return toResponse(attendance);
     }
@@ -83,7 +88,9 @@ public class AttendanceService {
 
         Attendance attendance = attendanceRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Attendance not found: " + id));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Attendance not found: " + id));
 
         attendance.setCheckInTime(request.checkInTime());
         attendance.setCheckOutTime(request.checkOutTime());
@@ -96,7 +103,9 @@ public class AttendanceService {
     public void deleteAttendance(Long id) {
         Attendance attendance = attendanceRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Attendance not found: " + id));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Attendance not found: " + id));
 
         attendanceRepository.delete(attendance);
     }
