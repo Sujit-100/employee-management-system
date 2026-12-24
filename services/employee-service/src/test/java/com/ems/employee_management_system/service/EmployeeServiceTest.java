@@ -16,6 +16,8 @@ import org.mockito.Mock;
 
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.util.Optional;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -111,6 +113,31 @@ class EmployeeServiceTest {
 
         // VERIFY: Employee should not be saved
 
+        verify(employeeRepository, never()).save(any(Employee.class));
+    }
+
+
+    // TEST 3: Reject an update that takes another employee's email
+    @Test
+    void shouldRejectUpdateToAnotherEmployeesEmail() {
+
+        EmployeeRequest request = new EmployeeRequest();
+        request.setName("Rahul Sharma");
+        request.setEmail("taken@gmail.com");
+        request.setSalary(45000.0);
+        request.setDepartment("IT");
+
+        when(employeeRepository.findById(1L))
+                .thenReturn(Optional.of(new Employee()));
+        when(employeeRepository.existsByEmailAndIdNot("taken@gmail.com", 1L))
+                .thenReturn(true);
+
+        ResponseStatusException exception = assertThrows(
+                ResponseStatusException.class,
+                () -> employeeService.updateEmployee(1L, request)
+        );
+
+        assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
         verify(employeeRepository, never()).save(any(Employee.class));
     }
 }

@@ -77,7 +77,9 @@ public class PayrollService {
 
         Payroll payroll = payrollRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Payroll not found with id: " + id));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Payroll not found with id: " + id));
 
         return toResponse(payroll);
     }
@@ -95,7 +97,9 @@ public class PayrollService {
 
         Payroll payroll = payrollRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Payroll not found with id: " + id));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Payroll not found with id: " + id));
 
         payroll.setBasicSalary(request.basicSalary());
         payroll.setAllowances(request.allowances());
@@ -112,7 +116,9 @@ public class PayrollService {
 
         Payroll payroll = payrollRepository.findById(id)
                 .orElseThrow(() ->
-                        new RuntimeException("Payroll not found with id: " + id));
+                        new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Payroll not found with id: " + id));
 
         payrollRepository.delete(payroll);
     }
