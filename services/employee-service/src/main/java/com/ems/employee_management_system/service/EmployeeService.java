@@ -9,11 +9,19 @@ import com.ems.employee_management_system.repository.EmployeeRepository;
 import com.ems.employee_management_system.event.EmployeeCreatedEvent;
 import com.ems.employee_management_system.publisher.EmployeeEventPublisher;
 
+// Kafka imports
+import com.ems.employee_management_system.event.EmployeeChangedEvent;
+import com.ems.employee_management_system.event.EmployeeEventType;
+import com.ems.employee_management_system.publisher.EmployeeStreamPublisher;
+
 import org.springframework.stereotype.Service;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class EmployeeService {
@@ -23,13 +31,33 @@ public class EmployeeService {
     // NEW: Event Publisher
     private final EmployeeEventPublisher employeeEventPublisher;
 
+    // Kafka event stream
+    private final EmployeeStreamPublisher employeeStreamPublisher;
+
     // UPDATED: Constructor Injection
     public EmployeeService(
             EmployeeRepository employeeRepository,
-            EmployeeEventPublisher employeeEventPublisher) {
+            EmployeeEventPublisher employeeEventPublisher,
+            EmployeeStreamPublisher employeeStreamPublisher) {
 
         this.employeeRepository = employeeRepository;
         this.employeeEventPublisher = employeeEventPublisher;
+        this.employeeStreamPublisher = employeeStreamPublisher;
+    }
+
+    // Tell other services about an employee change through Kafka
+    private void publishChange(EmployeeEventType type, Employee employee) {
+
+        employeeStreamPublisher.publishEmployeeChangedEvent(
+                new EmployeeChangedEvent(
+                        UUID.randomUUID().toString(),
+                        type,
+                        employee.getId(),
+                        employee.getName(),
+                        employee.getDepartment(),
+                        Instant.now().truncatedTo(ChronoUnit.MILLIS)
+                )
+        );
     }
 
     // Convert Employee Entity into EmployeeResponse DTO
@@ -77,7 +105,10 @@ public class EmployeeService {
         // NEW: Step 5: Publish event to RabbitMQ
         employeeEventPublisher.publishEmployeeCreatedEvent(event);
 
-        // Step 6: Convert Entity into Response DTO
+        // Step 6: Publish change to the Kafka stream
+        publishChange(EmployeeEventType.CREATED, savedEmployee);
+
+        // Step 7: Convert Entity into Response DTO
         return mapToResponse(savedEmployee);
     }
 
@@ -133,6 +164,8 @@ public class EmployeeService {
 
         Employee updatedEmployee = employeeRepository.save(employee);
 
+        publishChange(EmployeeEventType.UPDATED, updatedEmployee);
+
         return mapToResponse(updatedEmployee);
     }
 
@@ -148,5 +181,7 @@ public class EmployeeService {
                 );
 
         employeeRepository.delete(employee);
+
+        publishChange(EmployeeEventType.DELETED, employee);
     }
 }

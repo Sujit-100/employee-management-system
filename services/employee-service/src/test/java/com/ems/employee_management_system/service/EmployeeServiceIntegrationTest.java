@@ -4,6 +4,7 @@ import com.ems.employee_management_system.dto.EmployeeRequest;
 import com.ems.employee_management_system.dto.EmployeeResponse;
 import com.ems.employee_management_system.entity.Employee;
 import com.ems.employee_management_system.publisher.EmployeeEventPublisher;
+import com.ems.employee_management_system.publisher.EmployeeStreamPublisher;
 import com.ems.employee_management_system.repository.EmployeeRepository;
 
 import org.junit.jupiter.api.Test;
@@ -23,7 +24,8 @@ import static org.junit.jupiter.api.Assertions.*;
         "spring.datasource.username=sa",
         "spring.datasource.password=",
         "spring.jpa.hibernate.ddl-auto=create-drop",
-        "eureka.client.enabled=false"
+        "eureka.client.enabled=false",
+        "spring.kafka.admin.auto-create=false"
 })
 @Transactional
 class EmployeeServiceIntegrationTest {
@@ -37,6 +39,10 @@ class EmployeeServiceIntegrationTest {
     // No RabbitMQ broker is needed for this test
     @MockitoBean
     private EmployeeEventPublisher employeeEventPublisher;
+
+    // No Kafka broker is needed for this test
+    @MockitoBean
+    private EmployeeStreamPublisher employeeStreamPublisher;
 
     @Test
     void shouldRejectDuplicateEmailFromDatabase() {
