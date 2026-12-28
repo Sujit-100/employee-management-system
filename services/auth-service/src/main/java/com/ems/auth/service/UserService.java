@@ -14,9 +14,9 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -29,7 +29,8 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final TokenService tokenService;
+    private final PasswordService passwordService;
+    private final SessionService sessionService;
     private final LoginAttempts loginAttempts;
 
     // Compared with when the email is unknown, see login
@@ -38,11 +39,13 @@ public class UserService {
     public UserService(
             UserRepository userRepository,
             PasswordEncoder passwordEncoder,
-            TokenService tokenService,
+            PasswordService passwordService,
+            SessionService sessionService,
             LoginAttempts loginAttempts) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.tokenService = tokenService;
+        this.passwordService = passwordService;
+        this.sessionService = sessionService;
         this.loginAttempts = loginAttempts;
         this.unusedHash = passwordEncoder.encode(UUID.randomUUID().toString());
     }
@@ -55,18 +58,9 @@ public class UserService {
     }
 
     public User createUser(String email, String password, Role role) {
-
-        // BCrypt cannot use more than 72 bytes
-        if (password.getBytes(StandardCharsets.UTF_8).length > 72) {
-            throw new ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "Password is too long"
-            );
-        }
-
         return save(new User(
                         normalize(email),
-                        passwordEncoder.encode(password),
+                        passwordService.hash(password),
                         role),
                 "Email is already registered");
     }
@@ -103,7 +97,7 @@ public class UserService {
 
         loginAttempts.succeeded(email);
 
-        return tokenService.createToken(user);
+        return sessionService.start(user);
     }
 
     public List<UserResponse> getAllUsers() {
@@ -117,6 +111,7 @@ public class UserService {
         return UserResponse.from(findUser(id));
     }
 
+    @Transactional
     public UserResponse changeAccess(
             Long id, UserAccessRequest request, Long currentUserId) {
 
@@ -136,6 +131,10 @@ public class UserService {
 
         UserResponse response = UserResponse.from(save(
                 user, "Another user is already linked to this employee"));
+
+        if (!response.enabled()) {
+            sessionService.endAll(id);
+        }
 
         log.info("User {} set user {} to role={} employeeId={} enabled={}",
                 currentUserId, id, response.role(),

@@ -50,8 +50,12 @@ public class SecurityConfig {
                 .authorizeExchange(exchanges -> exchanges
                         // Open to everyone
                         .pathMatchers(HttpMethod.POST,
-                                "/api/auth/register", "/api/auth/login")
+                                "/api/auth/register", "/api/auth/login",
+                                "/api/auth/refresh", "/api/auth/logout",
+                                "/api/auth/password-reset")
                         .permitAll()
+                        .pathMatchers(HttpMethod.POST, "/api/auth/password")
+                        .authenticated()
                         .pathMatchers(HttpMethod.GET,
                                 "/api/notifications/health",
                                 "/actuator/health")
