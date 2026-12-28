@@ -1,11 +1,14 @@
 package com.ems.auth.entity;
 
 import jakarta.persistence.*;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 
 @Entity
 @Table(name = "users")
+// Writes only changed columns, so two changes at once do not undo each other
+@DynamicUpdate
 public class User {
 
     @Id
@@ -33,6 +36,12 @@ public class User {
     @Column(nullable = false)
     private Instant createdAt;
 
+    // Set while a password reset is waiting
+    @Column(length = 64, unique = true)
+    private String resetCodeHash;
+
+    private Instant resetCodeExpiresAt;
+
     public User() {
     }
 
@@ -53,6 +62,10 @@ public class User {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    public void setPasswordHash(String passwordHash) {
+        this.passwordHash = passwordHash;
     }
 
     public Role getRole() {
@@ -81,5 +94,17 @@ public class User {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public void setResetCodeHash(String resetCodeHash) {
+        this.resetCodeHash = resetCodeHash;
+    }
+
+    public Instant getResetCodeExpiresAt() {
+        return resetCodeExpiresAt;
+    }
+
+    public void setResetCodeExpiresAt(Instant resetCodeExpiresAt) {
+        this.resetCodeExpiresAt = resetCodeExpiresAt;
     }
 }

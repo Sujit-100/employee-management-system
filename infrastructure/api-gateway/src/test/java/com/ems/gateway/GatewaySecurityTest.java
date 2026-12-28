@@ -1,14 +1,21 @@
 package com.ems.gateway;
 
+import io.netty.handler.ssl.SslContext;
+import io.netty.handler.ssl.SslContextBuilder;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.client.reactive.ReactorClientHttpConnector;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.reactive.server.WebTestClient;
+import org.springframework.web.reactive.function.client.WebClientRequestException;
+import reactor.netty.http.client.HttpClient;
+
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 // No service is running here. 503 means the gateway let the request through.
 @SpringBootTest(
@@ -25,6 +32,7 @@ class GatewaySecurityTest {
 
     @DynamicPropertySource
     static void properties(DynamicPropertyRegistry registry) {
+        TestCertificate.register(registry);
         String keys = TestTokens.startKeyServer();
         registry.add(
                 "spring.security.oauth2.resourceserver.jwt.jwk-set-uri",
@@ -32,10 +40,28 @@ class GatewaySecurityTest {
     }
 
     @BeforeEach
-    void connect() {
-        client = WebTestClient.bindToServer()
-                .baseUrl("http://localhost:" + port)
+    void connect() throws Exception {
+        SslContext trust = SslContextBuilder.forClient()
+                .trustManager(TestCertificate.CERTIFICATE)
                 .build();
+        client = WebTestClient
+                .bindToServer(new ReactorClientHttpConnector(HttpClient.create()
+                        .secure(ssl -> ssl.sslContext(trust))))
+                .baseUrl("https://localhost:" + port)
+                .build();
+    }
+
+    @Test
+    void shouldOnlyAnswerHttps() {
+
+        assertThrows(WebClientRequestException.class, () ->
+                WebTestClient.bindToServer()
+                        .baseUrl("http://localhost:" + port).build()
+                        .get().uri("/actuator/health").exchange());
+
+        call(HttpMethod.GET, "/actuator/health", null)
+                .expectStatus().isOk()
+                .expectHeader().exists("Strict-Transport-Security");
     }
 
     @Test
@@ -57,10 +83,14 @@ class GatewaySecurityTest {
     @Test
     void shouldKeepLoginAndRegistrationOpen() {
 
-        call(HttpMethod.POST, "/api/auth/login", null)
-                .expectStatus().isEqualTo(PASSED);
-        call(HttpMethod.POST, "/api/auth/register", null)
-                .expectStatus().isEqualTo(PASSED);
+        for (String url : new String[]{
+                "/api/auth/login", "/api/auth/register", "/api/auth/refresh",
+                "/api/auth/logout", "/api/auth/password-reset"}) {
+            call(HttpMethod.POST, url, null)
+                    .expectStatus().isEqualTo(PASSED);
+        }
+        call(HttpMethod.POST, "/api/auth/password", null)
+                .expectStatus().isUnauthorized();
         call(HttpMethod.GET, "/api/notifications/health", null)
                 .expectStatus().isEqualTo(PASSED);
     }
@@ -84,6 +114,9 @@ class GatewaySecurityTest {
         expect(HttpMethod.POST, "/api/notifications", "ADMIN", "HR");
         expect(HttpMethod.GET, "/api/auth/users", "ADMIN");
         expect(HttpMethod.PUT, "/api/auth/users/1/access", "ADMIN");
+        expect(HttpMethod.POST, "/api/auth/users/1/password-reset", "ADMIN");
+        expect(HttpMethod.POST, "/api/auth/password",
+                "ADMIN", "HR", "FINANCE", "EMPLOYEE");
 
         // The services decide whether the record belongs to the user
         for (String url : new String[]{

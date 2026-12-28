@@ -20,8 +20,8 @@ import org.springframework.security.web.access.AccessDeniedHandler;
 
 import java.io.IOException;
 
-// Registration, login and the public key are open. Everything else needs a
-// token.
+// Whatever is needed before or after a login is open. Everything else needs
+// a token.
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfig {
@@ -53,7 +53,9 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ERROR)
                         .permitAll()
                         .requestMatchers(HttpMethod.POST,
-                                "/api/auth/register", "/api/auth/login")
+                                "/api/auth/register", "/api/auth/login",
+                                "/api/auth/refresh", "/api/auth/logout",
+                                "/api/auth/password-reset")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/auth/jwks")
                         .permitAll()

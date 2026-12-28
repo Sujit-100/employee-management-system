@@ -33,7 +33,7 @@ public class TokenService {
 
     // A token is signed but not encrypted: everyone who has it can read it.
     // So it holds only what the services need.
-    public LoginResponse createToken(User user) {
+    public LoginResponse createToken(User user, String refreshToken) {
 
         Instant now = Instant.now();
 
@@ -53,6 +53,7 @@ public class TokenService {
                 claims.build()
         )).getTokenValue();
 
-        return new LoginResponse(token, "Bearer", expiration.toSeconds());
+        return new LoginResponse(
+                token, "Bearer", expiration.toSeconds(), refreshToken);
     }
 }

@@ -1,6 +1,7 @@
 package com.ems.auth;
 
 import com.ems.auth.entity.Role;
+import com.ems.auth.repository.SessionRepository;
 import com.ems.auth.repository.UserRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
@@ -10,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -22,6 +24,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 import java.security.KeyPairGenerator;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
@@ -50,6 +53,7 @@ class AuthServiceTest {
 
     // Only for the in-memory test database
     static final String PASSWORD = "only-for-tests";
+    private static final String NEW_PASSWORD = "new-only-for-tests";
 
     private static final String ADMIN = "admin@example.com";
     private static final String ASHA = "asha@example.com";
@@ -59,6 +63,12 @@ class AuthServiceTest {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private SessionRepository sessionRepository;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Autowired
     private JwtDecoder jwtDecoder;
@@ -127,7 +137,7 @@ class AuthServiceTest {
 
         assertEquals("ems-auth-service", token.getClaimAsString("iss"));
         assertEquals(List.of("ADMIN"), token.getClaimAsStringList("roles"));
-        assertEquals(Duration.ofMinutes(30), Duration.between(
+        assertEquals(Duration.ofMinutes(5), Duration.between(
                 token.getIssuedAt(), token.getExpiresAt()));
         assertFalse(token.hasClaim("employee_id"));
     }
@@ -216,6 +226,205 @@ class AuthServiceTest {
         // An ADMIN cannot lock themselves out
         access(ADMIN, "EMPLOYEE", null, true)
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void shouldReplaceRefreshTokenAndNoticeTheft() throws Exception {
+
+        register(ASHA, PASSWORD).andExpect(status().isCreated());
+        String first = refreshToken(ASHA);
+
+        String second = JsonPath.read(refresh(first)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(),
+                "$.refreshToken");
+        assertNotEquals(first, second);
+
+        // Only hashes are stored
+        assertTrue(sessionRepository.findAll().stream().noneMatch(session ->
+                session.getTokenHash().equals(second)));
+
+        // The used token comes again: both are locked out
+        refresh(first).andExpect(status().isUnauthorized());
+        refresh(second).andExpect(status().isUnauthorized());
+        refresh("made-up").andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").exists());
+    }
+
+    @Test
+    void shouldUseRefreshTokenOnlyOnceAtTheSameTime() throws Exception {
+
+        register(ASHA, PASSWORD).andExpect(status().isCreated());
+        String token = refreshToken(ASHA);
+
+        long successful = IntStream.range(0, 10).parallel()
+                .filter(i -> {
+                    try {
+                        return refresh(token).andReturn()
+                                .getResponse().getStatus() == 200;
+                    } catch (Exception ex) {
+                        throw new IllegalStateException(ex);
+                    }
+                }).count();
+
+        assertEquals(1, successful);
+    }
+
+    @Test
+    void shouldLogoutOnlyThisSession() throws Exception {
+
+        register(ASHA, PASSWORD).andExpect(status().isCreated());
+        String phone = refreshToken(ASHA);
+        String laptop = refreshToken(ASHA);
+
+        call(HttpMethod.POST, "/api/auth/logout", null, json(phone))
+                .andExpect(status().isNoContent());
+
+        refresh(phone).andExpect(status().isUnauthorized());
+        refresh(laptop).andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldEndExpiredAndDisabledSessions() throws Exception {
+
+        register(ASHA, PASSWORD).andExpect(status().isCreated());
+
+        String expired = refreshToken(ASHA);
+        jdbcTemplate.update("update sessions set expires_at = ?",
+                Timestamp.from(Instant.now().minusSeconds(1)));
+        refresh(expired).andExpect(status().isUnauthorized());
+
+        String disabled = refreshToken(ASHA);
+        access(ASHA, "EMPLOYEE", null, false).andExpect(status().isOk());
+        refresh(disabled).andExpect(status().isUnauthorized());
+    }
+
+    // A new role counts from the next refresh on, without a new login
+    @Test
+    void shouldRefreshWithNewRole() throws Exception {
+
+        register(ASHA, PASSWORD).andExpect(status().isCreated());
+        String token = refreshToken(ASHA);
+        access(ASHA, "HR", 7L, true).andExpect(status().isOk());
+
+        String access = JsonPath.read(refresh(token)
+                .andReturn().getResponse().getContentAsString(),
+                "$.accessToken");
+        assertEquals(List.of("HR"),
+                jwtDecoder.decode(access).getClaimAsStringList("roles"));
+    }
+
+    @Test
+    void shouldChangePasswordAndEndAllSessions() throws Exception {
+
+        register(ASHA, PASSWORD).andExpect(status().isCreated());
+        String session = refreshToken(ASHA);
+        String token = login(ASHA);
+
+        changePassword(null, PASSWORD, NEW_PASSWORD)
+                .andExpect(status().isUnauthorized());
+        changePassword(token, "wrong-password", NEW_PASSWORD)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value("Current password is wrong"));
+        changePassword(token, PASSWORD, "short")
+                .andExpect(status().isBadRequest());
+        refresh(session).andExpect(status().isOk());
+
+        changePassword(token, PASSWORD, NEW_PASSWORD)
+                .andExpect(status().isNoContent());
+
+        assertEquals(0, sessionRepository.findAll().stream()
+                .filter(s -> s.getUserId().equals(id(ASHA))).count());
+        tryLogin(ASHA, PASSWORD).andExpect(status().isUnauthorized());
+        tryLogin(ASHA, NEW_PASSWORD).andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldLimitGuessesWhenChangingPassword() throws Exception {
+
+        register("change@example.com", PASSWORD)
+                .andExpect(status().isCreated());
+        String token = login("change@example.com");
+
+        for (int i = 0; i < 5; i++) {
+            changePassword(token, "wrong-password", NEW_PASSWORD)
+                    .andExpect(status().isBadRequest());
+        }
+        changePassword(token, PASSWORD, NEW_PASSWORD)
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void shouldResetPasswordOnceWithCodeFromAdmin() throws Exception {
+
+        register(ASHA, PASSWORD).andExpect(status().isCreated());
+        String session = refreshToken(ASHA);
+        String url = "/api/auth/users/" + id(ASHA) + "/password-reset";
+
+        call(HttpMethod.POST, url, null, null)
+                .andExpect(status().isUnauthorized());
+        call(HttpMethod.POST, url, login(ASHA), null)
+                .andExpect(status().isForbidden());
+        call(HttpMethod.POST, "/api/auth/users/" + id(ADMIN)
+                + "/password-reset", login(ADMIN), null)
+                .andExpect(status().isConflict());
+
+        // Only the newest code works
+        String old = resetCode(url);
+        String code = resetCode(url);
+        reset(old).andExpect(status().isBadRequest());
+        reset("made-up").andExpect(status().isBadRequest());
+
+        // Nothing has changed until the code is used
+        tryLogin(ASHA, PASSWORD).andExpect(status().isOk());
+
+        reset(code).andExpect(status().isNoContent());
+        reset(code).andExpect(status().isBadRequest());
+        refresh(session).andExpect(status().isUnauthorized());
+        tryLogin(ASHA, PASSWORD).andExpect(status().isUnauthorized());
+        tryLogin(ASHA, NEW_PASSWORD).andExpect(status().isOk());
+
+        String expired = resetCode(url);
+        jdbcTemplate.update("update users set reset_code_expires_at = ? "
+                        + "where email = ?",
+                Timestamp.from(Instant.now().minusSeconds(1)), ASHA);
+        reset(expired).andExpect(status().isBadRequest());
+    }
+
+    private String resetCode(String url) throws Exception {
+        return JsonPath.read(call(HttpMethod.POST, url, login(ADMIN), null)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(),
+                "$.resetCode");
+    }
+
+    private ResultActions reset(String code) throws Exception {
+        return call(HttpMethod.POST, "/api/auth/password-reset", null, """
+                {"resetCode":"%s","newPassword":"%s"}
+                """.formatted(code, NEW_PASSWORD));
+    }
+
+    private ResultActions changePassword(String token, String current,
+                                         String next) throws Exception {
+        return call(HttpMethod.POST, "/api/auth/password", token, """
+                {"currentPassword":"%s","newPassword":"%s"}
+                """.formatted(current, next));
+    }
+
+    private ResultActions refresh(String token) throws Exception {
+        return call(HttpMethod.POST, "/api/auth/refresh", null, json(token));
+    }
+
+    private String json(String refreshToken) {
+        return "{\"refreshToken\":\"" + refreshToken + "\"}";
+    }
+
+    private String refreshToken(String email) throws Exception {
+        return JsonPath.read(tryLogin(email, PASSWORD)
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(),
+                "$.refreshToken");
     }
 
     @Test

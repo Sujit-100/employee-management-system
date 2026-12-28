@@ -1,7 +1,9 @@
 package com.ems.auth.controller;
 
+import com.ems.auth.dto.ResetCodeResponse;
 import com.ems.auth.dto.UserAccessRequest;
 import com.ems.auth.dto.UserResponse;
+import com.ems.auth.service.PasswordService;
 import com.ems.auth.service.UserService;
 import jakarta.validation.Valid;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -17,9 +19,13 @@ import java.util.List;
 public class UserController {
 
     private final UserService userService;
+    private final PasswordService passwordService;
 
-    public UserController(UserService userService) {
+    public UserController(
+            UserService userService,
+            PasswordService passwordService) {
         this.userService = userService;
+        this.passwordService = passwordService;
     }
 
     @GetMapping
@@ -35,5 +41,14 @@ public class UserController {
             @AuthenticationPrincipal Jwt token) {
         return userService.changeAccess(
                 id, request, Long.valueOf(token.getSubject()));
+    }
+
+    // One-time code for a user who forgot the password
+    @PostMapping("/{id}/password-reset")
+    public ResetCodeResponse createResetCode(
+            @PathVariable Long id,
+            @AuthenticationPrincipal Jwt token) {
+        return passwordService.createResetCode(
+                id, Long.valueOf(token.getSubject()));
     }
 }
